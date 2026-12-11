@@ -1,0 +1,95 @@
+// A09 data model: MBTA subway reliability (BigQuery dataset a09-b77.mbta)
+// Paste into https://dbdiagram.io (or any DBML tool) to edit the ER diagram together.
+
+Table stop_lookup [note: 'platform -> station, built from 2025 files'] {
+  stop_id string [pk]
+  station string
+  stop_name string
+  n_stations_seen int64
+}
+
+Table station_name_lookup [note: 'name -> station, fills 2023 Green Line Extension IDs'] {
+  station_name string [pk]
+  station string
+  n_ids_seen int64
+}
+
+Table travel_times [note: 'grain: 1 train between 2 stops; partitioned by service_date'] {
+  year int64
+  service_date date
+  route_id string
+  direction_id int64
+  from_stop_id string
+  to_stop_id string
+  from_station string
+  to_station string
+  dep_sec int64
+  arr_sec int64
+  travel_time_sec int64
+  dep_hour int64
+  is_weekend bool
+}
+
+Table headways [note: 'grain: 1 departure at 1 platform; partitioned by service_date'] {
+  year int64
+  service_date date
+  route_id string
+  direction_id int64
+  stop_id string
+  station string
+  dep_sec int64
+  headway_sec int64
+  dep_hour int64
+  is_weekend bool
+}
+
+Table gated_entries [note: 'grain: 1 station x line x 30-min window'] {
+  year int64
+  service_date date
+  period_start time
+  station string
+  station_name string
+  line string
+  entries float64
+}
+
+Table segment_medians [note: 'segments with >= 100 trips in both years'] {
+  route_id string
+  direction_id int64
+  from_station string
+  to_station string
+  median_2023 int64
+  median_2025 int64
+  trips_2023 int64
+  trips_2025 int64
+  indexes { (route_id, direction_id, from_station, to_station) [pk] }
+}
+
+Table typical_headway [note: "baseline for 'service gap' (> 1.5x median)"] {
+  year int64
+  route_id string
+  dep_hour int64
+  is_weekend bool
+  median_headway_sec int64
+  indexes { (year, route_id, dep_hour, is_weekend) [pk] }
+}
+
+Table station_service [note: 'ridership + service per station-year'] {
+  year int64
+  station string
+  station_name string
+  avg_daily_entries float64
+  avg_headway_min float64
+  gap_share float64
+  ridership_rank int64
+  indexes { (year, station) [pk] }
+}
+
+Ref: travel_times.from_stop_id > stop_lookup.stop_id
+Ref: travel_times.to_stop_id > stop_lookup.stop_id
+Ref: headways.stop_id > stop_lookup.stop_id
+Ref: gated_entries.station_name > station_name_lookup.station_name
+Ref: travel_times.(route_id, direction_id, from_station, to_station) > segment_medians.(route_id, direction_id, from_station, to_station)
+Ref: headways.(year, route_id, dep_hour, is_weekend) > typical_headway.(year, route_id, dep_hour, is_weekend)
+Ref: headways.(year, station) > station_service.(year, station)
+Ref: gated_entries.(year, station) > station_service.(year, station)

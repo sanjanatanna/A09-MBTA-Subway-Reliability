@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.next-export/
+out/
+.vercel/
+.env*
+*.tsbuildinfo
+.DS_Store
+*.twb
+*.twbx
